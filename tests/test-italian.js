@@ -56,7 +56,10 @@ async function testItalian() {
     console.log('\n6. Test HTTP server default (nessun config, fallback it-IT)...');
     process.env.PORT = '7098';
     const { spawn } = require('child_process');
-    const srv = spawn('node', ['index.js'], { cwd: process.cwd(), env: process.env });
+    const srv = spawn('node', ['index.js'], {
+        cwd: process.cwd(),
+        env: { ...process.env, KOFI_STATS_UPSTREAM_URL: 'local', KOFI_INITIAL_AMOUNT: '23' }
+    });
     await new Promise(r => setTimeout(r, 1500));
 
     try {

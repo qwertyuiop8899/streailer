@@ -89,9 +89,12 @@ async function runAllTests() {
     await it('Live HTTP server parses query-string config into proper language and SmartTube intent', async () => {
         // Start index server on test port 7099
         process.env.PORT = '7099';
-        // Spawn server in child process or require index.js
+        // Spawn server in child process with deterministic cap reached
         const { spawn } = require('child_process');
-        const srv = spawn('node', ['index.js'], { cwd: process.cwd(), env: process.env });
+        const srv = spawn('node', ['index.js'], {
+            cwd: process.cwd(),
+            env: { ...process.env, KOFI_STATS_UPSTREAM_URL: 'local', KOFI_INITIAL_AMOUNT: '23' }
+        });
 
         // Wait 1.5s for server startup
         await new Promise(r => setTimeout(r, 1500));

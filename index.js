@@ -5,9 +5,11 @@ require('dotenv').config();
 const { addonBuilder, getRouter } = require('stremio-addon-sdk');
 const express = require('express');
 const path = require('path');
+const { AsyncLocalStorage } = require('async_hooks');
 const { getTrailerStreams, isTrailerProviderAvailable, imdbToTmdbWithLanguage } = require('./trailerProvider');
 const { getRecapStreams } = require('./recapProvider');
 const { kitsuToTmdb } = require('./kitsuProvider');
+const { registerDonationRoutes, getDonationStream } = require('./donation');
 
 const MAX_SEASON = 50;
 const MAX_CONCURRENT_STREAMS = Number(process.env.MAX_CONCURRENT_STREAMS) || 20;
@@ -260,6 +262,20 @@ builder.defineStreamHandler(async ({ type, id, config }) => {
                 console.log(`[Streailer] Returning ${streams.length} stream(s) (${trailerStreams.length} trailer + ${recapStreams.length} recaps)`);
             }
 
+            // Prepend donation link if under monthly cap and not in /free/ mode
+            const store = requestContext.getStore();
+            const currentReqUrl = store?.url || lastRequestUrl || '';
+            const currentHost = store?.host || lastRequestHost || '';
+            const configFree = config?.freeMode === true || config?.freeMode === 'true';
+            const isFreeMode = !!(configFree || store?.isFreeMode || /(?:^|\/)free(?:\/|$)/i.test(currentReqUrl.split('?')[0] || ''));
+            if (streams.length > 0 && !isFreeMode) {
+                const donationLang = language.toLowerCase().startsWith('it') ? 'it' : 'en';
+                const donStream = await getDonationStream(currentHost, { isFreeMode, lang: donationLang });
+                if (donStream) {
+                    streams.unshift(donStream);
+                }
+            }
+
             return { streams };
         } catch (error) {
             console.error('[Streailer] Error fetching streams:', error);
@@ -306,6 +322,7 @@ function normalizeConfigString(rawConfig) {
             else if (key === 'recap' || key === 'showRecap') obj.showRecap = (val === 'true');
             else if (key === 'onlyRecaps') obj.onlyRecaps = (val === 'true');
             else if (key === 'player' || key === 'playerTarget') obj.playerTarget = val;
+            else if (key === 'free' || key === 'freeMode') obj.freeMode = (val === 'true');
             else obj[key] = val;
         }
         return obj;
@@ -314,8 +331,34 @@ function normalizeConfigString(rawConfig) {
     return null;
 }
 
+// AsyncLocalStorage context for request-scoped host, url, and free mode
+const requestContext = new AsyncLocalStorage();
+let lastRequestHost = '';
+let lastRequestUrl = '';
+
 // Create Express app
 const app = express();
+app.set('trust proxy', true);
+
+// Request context + CORS middleware
+app.use((req, res, next) => {
+    const rawProto = req.headers['x-forwarded-proto'] || req.protocol || 'https';
+    const proto = String(rawProto).split(',')[0].trim();
+    const rawHost = req.headers['x-forwarded-host'] || req.headers.host || '';
+    const hostStr = String(rawHost).split(',')[0].trim();
+    const hostUrl = hostStr ? `${proto}://${hostStr}` : '';
+    const reqUrl = req.originalUrl || req.url || '';
+
+    if (hostUrl) lastRequestHost = hostUrl;
+    if (reqUrl) lastRequestUrl = reqUrl;
+
+    const reqPath = reqUrl.split('?')[0] || '';
+    const isFreeMode = /(?:^|\/)free(?:\/|$)/i.test(reqPath);
+    requestContext.run({ host: hostUrl, url: reqUrl, isFreeMode }, () => next());
+});
+
+// Register donation API, webhook, /donation.html, and /paypal-qr.png routes
+registerDonationRoutes(app);
 
 // Redirect root to configure
 app.get('/', (req, res) => {
@@ -335,23 +378,32 @@ app.get('/:config/configure', (req, res) => {
 // Serve static files
 app.use('/static', express.static(path.join(__dirname, 'public')));
 
-// Middleware to normalize query-string style configs into valid JSON URLs before the SDK router
+// Middleware to strip /free prefix and normalize query-string style configs into valid JSON URLs before the SDK router
 app.use((req, res, next) => {
-    const parts = req.url.split('/').filter(Boolean);
+    const [urlPath, urlQuery] = req.url.split('?');
+    let parts = urlPath.split('/').filter(Boolean);
+
+    // Strip /free/ prefix segment if present anywhere before resource/manifest
+    if (parts.some(p => p.toLowerCase() === 'free')) {
+        parts = parts.filter(p => p.toLowerCase() !== 'free');
+    }
+
     if (parts.length > 0) {
         const firstSegment = parts[0];
         // Skip well-known non-config paths
-        if (firstSegment !== 'configure' && firstSegment !== 'static' && firstSegment !== 'manifest.json' && firstSegment !== 'favicon.ico') {
+        if (firstSegment !== 'configure' && firstSegment !== 'static' && firstSegment !== 'manifest.json' && firstSegment !== 'favicon.ico' && firstSegment !== 'api' && firstSegment !== 'donation.html' && firstSegment !== 'paypal-qr.png' && firstSegment !== 'donation-qr.png') {
             const normalized = normalizeConfigString(firstSegment);
             if (normalized) {
                 const jsonEncoded = encodeURIComponent(JSON.stringify(normalized));
                 if (firstSegment !== jsonEncoded) {
                     parts[0] = jsonEncoded;
-                    req.url = '/' + parts.join('/');
                 }
             }
         }
     }
+
+    const rebuiltPath = '/' + parts.join('/');
+    req.url = urlQuery !== undefined ? `${rebuiltPath}?${urlQuery}` : rebuiltPath;
     next();
 });
 

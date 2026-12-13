@@ -6,7 +6,7 @@
   "scripts": {
     "start": "node index.js",
     "dev": "node index.js --launch",
-    "test": "node tests/test-all.js"
+    "test": "node tests/test-all.js && node tests/test-italian.js && node tests/test-donation.js"
   },
   "keywords": [
     "stremio",

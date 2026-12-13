@@ -511,6 +511,104 @@
             color: #ffffff;
         }
 
+        /* Donation banner card (ToastFlix style) */
+        .kofi-card {
+            margin-bottom: 24px;
+            padding: 16px 18px;
+            border: 1px solid rgba(168, 85, 247, 0.35);
+            border-radius: 16px;
+            background: rgba(255, 255, 255, 0.035);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .kofi-header,
+        .kofi-footer {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px 16px;
+        }
+
+        .kofi-title {
+            font-size: 15px;
+            font-weight: 700;
+            color: var(--text-primary);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .kofi-amounts {
+            font-family: ui-monospace, "SFMono-Regular", Consolas, monospace;
+            font-size: 13px;
+            font-weight: 800;
+            color: #6ee7a0;
+            white-space: nowrap;
+        }
+
+        .kofi-progress-bar {
+            height: 8px;
+            overflow: hidden;
+            margin: 12px 0;
+            border-radius: 999px;
+            background: rgba(255, 255, 255, 0.08);
+        }
+
+        .kofi-progress-fill {
+            height: 100%;
+            min-width: 4px;
+            border-radius: inherit;
+            background: linear-gradient(90deg, var(--neon-purple), var(--neon-cyan));
+            transition: width 0.65s cubic-bezier(0.2, 0.8, 0.2, 1);
+        }
+
+        .kofi-subtext {
+            font-size: 12px;
+            line-height: 1.45;
+            color: var(--text-secondary);
+            flex: 1 1 240px;
+        }
+
+        .kofi-actions {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .btn-kofi-card {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 8px 14px;
+            border-radius: 10px;
+            font-size: 13px;
+            font-weight: 700;
+            text-decoration: none;
+            background: linear-gradient(135deg, #2563eb, #3b82f6);
+            color: #ffffff;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+        }
+
+        .btn-kofi-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(59, 130, 246, 0.4);
+        }
+
+        .btn-kofi-card.qr {
+            background: rgba(255, 255, 255, 0.06);
+            color: var(--neon-cyan);
+            border: 1px solid rgba(34, 211, 238, 0.45);
+        }
+
+        .btn-kofi-card.qr:hover {
+            background: rgba(34, 211, 238, 0.14);
+            box-shadow: 0 6px 20px rgba(34, 211, 238, 0.25);
+        }
+
         .btn-icon {
             font-size: 20px;
         }
@@ -694,6 +792,23 @@
                 <p class="subtitle">Multi-language Trailer Provider</p>
             </div>
 
+            <aside class="kofi-card" id="kofiCard" aria-labelledby="kofiTitle">
+                <div class="kofi-header">
+                    <div class="kofi-title" id="kofiTitle">☕ Server del mese</div>
+                    <div class="kofi-amounts" id="kofiAmounts">0,00 € / 23,00 €</div>
+                </div>
+                <div class="kofi-progress-bar" role="progressbar" aria-label="Progresso donazioni mensili" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="kofiProgress">
+                    <div class="kofi-progress-fill" id="kofiProgressFill" style="width: 0%"></div>
+                </div>
+                <div class="kofi-footer">
+                    <span class="kofi-subtext" id="kofiSubtext">Il server non vive d'aria. Un caffè su PayPal lo tiene acceso per tutta la community (raggiunta la quota il link in Stremio sparisce).</span>
+                    <div class="kofi-actions">
+                        <a href="/donation.html" class="btn-kofi-card qr" id="kofiQrBtn">QR &amp; Info</a>
+                        <a href="https://rb.gy/1ly9g3" target="_blank" rel="noopener noreferrer" class="btn-kofi-card" id="kofiBtn">💙 Offri un caffè ↗</a>
+                    </div>
+                </div>
+            </aside>
+
             <div class="settings-grid">
                 <div class="form-group full-width">
                     <label class="form-label">🌍 Select Language</label>
@@ -779,10 +894,6 @@
                     <span class="btn-icon">📋</span>
                     Copy Manifest
                 </button>
-                <a href="https://ko-fi.com/prisonmike8899" target="_blank" rel="noopener noreferrer" class="btn btn-kofi">
-                    <span class="btn-icon">☕</span>
-                    <span id="kofiText">Buy me a coffee</span>
-                </a>
             </div>
 
             <div class="info-section">
@@ -829,7 +940,10 @@
         const onlyRecapsToggle = document.getElementById('onlyRecapsToggle');
         const installBtn = document.getElementById('installBtn');
         const copyBtn = document.getElementById('copyBtn');
-        const kofiText = document.getElementById('kofiText');
+        const kofiTitle = document.getElementById('kofiTitle');
+        const kofiSubtext = document.getElementById('kofiSubtext');
+        const kofiBtn = document.getElementById('kofiBtn');
+        const kofiQrBtn = document.getElementById('kofiQrBtn');
         const toast = document.getElementById('toast');
         const toggleDescription = document.getElementById('toggleDescription');
         const recapDescription = document.getElementById('recapDescription');
@@ -932,8 +1046,20 @@
             if (playerDescription) {
                 playerDescription.textContent = playerDescriptions[selectedLang] || playerDescriptions['en-US'];
             }
-            if (kofiText) {
-                kofiText.textContent = kofiTranslations[selectedLang] || kofiTranslations['en-US'];
+            const isIt = selectedLang.startsWith('it');
+            if (kofiTitle) {
+                kofiTitle.textContent = isIt ? '☕ Server del mese' : '☕ Server of the month';
+            }
+            if (kofiSubtext) {
+                kofiSubtext.textContent = isIt
+                    ? "Il server non vive d'aria. Un caffè su PayPal lo tiene acceso per tutta la community (raggiunta la quota il link in Stremio sparisce)."
+                    : 'Servers do not run on air. A coffee on PayPal keeps them online for the whole community (once the goal is reached, the Stremio link disappears).';
+            }
+            if (kofiBtn) {
+                kofiBtn.textContent = isIt ? '💙 Offri un caffè ↗' : '💙 ' + (kofiTranslations[selectedLang] || kofiTranslations['en-US']) + ' ↗';
+            }
+            if (kofiQrBtn) {
+                kofiQrBtn.href = isIt ? '/donation.html' : '/donation.html?lang=en';
             }
         }
 
@@ -1066,21 +1192,46 @@
             }, 3000);
         }
 
-        // Set default language based on browser
-        const browserLang = navigator.language;
-        const availableOptions = Array.from(languageSelect.options).map(o => o.value);
-        if (availableOptions.includes(browserLang)) {
-            languageSelect.value = browserLang;
-        } else {
-            const prefix = browserLang.split('-')[0];
-            const match = availableOptions.find(o => o.startsWith(prefix));
-            if (match) {
-                languageSelect.value = match;
+        // Set default language based on browser (only if not prefilled from URL)
+        const hasPathConfig = window.location.pathname.split('/').filter(Boolean).some(s => s !== 'configure');
+        if (!hasPathConfig) {
+            const browserLang = navigator.language;
+            const availableOptions = Array.from(languageSelect.options).map(o => o.value);
+            if (availableOptions.includes(browserLang)) {
+                languageSelect.value = browserLang;
+            } else {
+                const prefix = browserLang.split('-')[0];
+                const match = availableOptions.find(o => o.startsWith(prefix));
+                if (match) {
+                    languageSelect.value = match;
+                }
             }
         }
 
         // Update description after language detection
         updateDescription();
+
+        // Fetch live monthly donation stats
+        (function () {
+            fetch('/api/kofi-stats')
+                .then(function (r) { return r.ok ? r.json() : null; })
+                .then(function (data) {
+                    if (!data) return;
+                    var current = Number(data.current !== undefined ? data.current : 0);
+                    var goal = Number(data.goal || 23);
+                    var pct = Number(data.percentage !== undefined ? data.percentage : Math.min(100, Math.round((current / Math.max(goal, 1)) * 100)));
+                    var fmt = new Intl.NumberFormat('it-IT', { style: 'currency', currency: 'EUR' });
+                    var amountsEl = document.getElementById('kofiAmounts');
+                    var fillEl = document.getElementById('kofiProgressFill');
+                    var barEl = document.getElementById('kofiProgress');
+                    var btnEl = document.getElementById('kofiBtn');
+                    if (amountsEl) amountsEl.textContent = fmt.format(current) + ' / ' + fmt.format(goal);
+                    if (fillEl) fillEl.style.width = Math.max(0, Math.min(100, pct)) + '%';
+                    if (barEl) barEl.setAttribute('aria-valuenow', String(pct));
+                    if (btnEl && (data.donation_url || data.kofi_url)) btnEl.href = data.donation_url || data.kofi_url;
+                })
+                .catch(function () { });
+        })();
     </script>
 </body>
 
