@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.0.7](https://github.com/qwertyuiop8899/streailer/compare/v1.0.6...v1.0.7) (2026-12-13)
+
+
+### Bug Fixes
+
+* add PayPal donation banner, /donation.html page, and conditional first-stream link ([d68d886](https://github.com/qwertyuiop8899/streailer/commit/d68d88601c59956db2a4ba49b61487648c8748ca))
+
 ## [1.0.6](https://github.com/qwertyuiop8899/streailer/compare/v1.0.5...v1.0.6) (2026-11-03)
 
 
